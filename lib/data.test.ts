@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type BusinessRow, type City, categoryNames, getBusiness, photoUrl, toBusiness, toTsQuery } from "./data";
+import { type BusinessRow, type City, businessPath, categoryNames, getBusiness, photoUrl, toBusiness, toTsQuery } from "./data";
 import { openStatus, parseHours } from "./hours";
 
 test("category names from the database read naturally", () => {
@@ -28,8 +28,13 @@ const row: BusinessRow = {
   website: "javascript:alert(1)", rating: 4.5, review_count: 12, score: 4.0, price: "Casual spot for South Indian food",
   primary_type: "Dentist", types: ["Dentist", "Dental clinic"], description: null, user_review: '"Great care."',
   operating_hours: { Sunday: "Closed", monday: "9 am–5 pm" }, service_options: "not an object", extensions: [{ payments: ["Cash"] }],
-  latitude: 19, longitude: 72.8, thumbnail: "https://lh3.googleusercontent.com/x", data_cid: "123",
+  latitude: 19, longitude: 72.8, thumbnail: "https://lh3.googleusercontent.com/x", data_cid: "123", url_location: null,
 };
+
+test("a business with a URL location lives at /<location>/<slug>, else at /biz/<slug>", () => {
+  assert.equal(businessPath(toBusiness(row, city)), "/biz/a-1");
+  assert.equal(businessPath(toBusiness({ ...row, url_location: "bandra" }, city)), "/bandra/a-1");
+});
 
 test("scraped rows are cleaned: unsafe links, junk prices and bad JSON are dropped", () => {
   const b = toBusiness(row, city);

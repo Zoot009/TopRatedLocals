@@ -1,6 +1,6 @@
 import { Check, ExternalLink, Globe, MapPin, Navigation, PencilLine, Phone, Star, X } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { RankBadge, Section, Standings, telHref } from "@/components/cards";
 import { GoogleMap } from "@/components/google-map";
@@ -26,8 +26,15 @@ const decode = (s: string) => {
   }
 };
 
-async function load(params: PageProps<"/biz/[slug]">["params"]) {
-  return (await getBusiness(decode((await params).slug))) ?? notFound();
+// Also serves /<location>/<slug> (app/[city]/[category] passes `location`). A business with a URL location lives
+// there: its /biz/<slug> redirects for good (308), and any other location is a 404.
+async function load(params: Promise<{ slug: string; location?: string }>) {
+  const { slug, location } = await params;
+  const found = (await getBusiness(decode(slug))) ?? notFound();
+  const at = found.business.urlLocation;
+  if (location === undefined && at) permanentRedirect(businessPath(found.business));
+  if (location !== undefined && location !== at) notFound();
+  return found;
 }
 
 const placeOf = (b: Business) => (b.area ? `${b.area.name}, ${b.city.name}` : b.city.name);

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { businessPath, getBusinessSlugs, getCities, getListingPaths, getStats, SITEMAP_SIZE } from "@/lib/data";
+import { getBusinessPaths, getCities, getListingPaths, getStats, SITEMAP_SIZE } from "@/lib/data";
 import { absoluteUrl } from "@/lib/site";
 
 // Indexable pages only (search and form pages are noindex). File 0 holds the site, cities and lists;
@@ -14,6 +14,6 @@ export default async function sitemap(props: { id: Promise<string> }): Promise<M
   const paths =
     id === 0
       ? ["/", "/categories", "/cities", "/for-businesses", "/about", ...(await getCities()).map((c) => `/${c.slug}`), ...(await getListingPaths())]
-      : (await getBusinessSlugs(id - 1)).map((slug) => businessPath({ slug }));
+      : await getBusinessPaths(id - 1);
   return paths.map((path) => ({ url: absoluteUrl(path) }));
 }

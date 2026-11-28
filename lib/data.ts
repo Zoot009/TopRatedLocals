@@ -68,6 +68,7 @@ export type Business = {
   thumbnail: string | null; // http(s) only
   quote: string | null;
   mapsUrl: string | null; // the listing on Google Maps, where its reviews live
+  urlLocation: string | null; // set in the admin panel: its page is /<urlLocation>/<slug> (see businessPath)
 };
 
 export type Listing = { city: City; category: Category; area: Area | null; businesses: Business[] };
@@ -121,11 +122,12 @@ export type BusinessRow = {
   longitude: number | null;
   thumbnail: string | null;
   data_cid: string | null;
+  url_location: string | null;
 };
 
 const COLUMNS = `b.id, b.slug, b.title, b.city_id, b.area, b.area_slug, b.address, b.phone, b.website, b.rating, b.review_count,
   b.score, b.price, b.primary_type, b.types, b.description, b.user_review, b.operating_hours, b.service_options, b.extensions,
-  b.latitude, b.longitude, b.thumbnail, b.data_cid`;
+  b.latitude, b.longitude, b.thumbnail, b.data_cid, b.url_location`;
 
 export function toBusiness(r: BusinessRow, city: City): Business {
   const hours = Object.entries(hoursSchema.parse(r.operating_hours) ?? {}).map(([d, h]) => [d.toLowerCase(), h] as [string, string]);
@@ -155,6 +157,7 @@ export function toBusiness(r: BusinessRow, city: City): Business {
     thumbnail: photoUrl(r.thumbnail),
     quote: r.user_review?.replace(/^["“'\s]+|["”'\s]+$/g, "") || null,
     mapsUrl: r.data_cid && /^\d+$/.test(r.data_cid) ? `https://www.google.com/maps?cid=${r.data_cid}` : null,
+    urlLocation: r.url_location,
   };
 }
 
@@ -379,7 +382,10 @@ export const getStats = memo(async () => {
 export const listingPath = (l: { city: Pick<City, "slug">; category: Pick<Category, "slug">; area?: Area | null }) =>
   `/${l.city.slug}/${l.category.slug}${l.area ? `/${l.area.slug}` : ""}`;
 
-export const businessPath = (b: Pick<Business, "slug">) => `/biz/${encodeURIComponent(b.slug)}`;
+// /<location>/<slug> when the admin panel gave this copy a URL location (businesses.url_location), else /biz/<slug>.
+// app/[city]/[category] serves the first (it's the same shape as a list's address), app/biz/[slug] the second.
+export const businessPath = (b: Pick<Business, "slug"> & { urlLocation?: string | null }) =>
+  `/${b.urlLocation ?? "biz"}/${encodeURIComponent(b.slug)}`;
 
 // Published categories in a city, biggest first.
 export async function getCityListings(city: City) {
@@ -590,14 +596,13 @@ export async function getListingPaths() {
   return [...lists.map(listingPath), ...areaPaths];
 }
 
-// One sitemap file's worth of published business slugs, in id order.
-export async function getBusinessSlugs(chunk: number) {
-  const rows = await sql<{ slug: string }>(`select b.slug from businesses b where ${published("$3")} order by b.id limit $1 offset $2`, [
-    SITEMAP_SIZE,
-    chunk * SITEMAP_SIZE,
-    await unpublishedIds(),
-  ]);
-  return rows.map((r) => r.slug);
+// One sitemap file's worth of published business pages, in id order.
+export async function getBusinessPaths(chunk: number) {
+  const rows = await sql<{ slug: string; urlLocation: string | null }>(
+    `select b.slug, b.url_location as "urlLocation" from businesses b where ${published("$3")} order by b.id limit $1 offset $2`,
+    [SITEMAP_SIZE, chunk * SITEMAP_SIZE, await unpublishedIds()],
+  );
+  return rows.map(businessPath);
 }
 
 // ── Photos ──────────────────────────────────────────────────
