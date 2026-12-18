@@ -466,9 +466,9 @@ export async function getBusiness(slug: string) {
       [row.id],
     ),
   ]);
-  // Reload once for a category that isn't loaded yet. Checks categoryById, not published: a category too small
+  // Reload once for a city (the citation API adds them) or category that isn't loaded yet. Checks categoryById, not published: a category too small
   // to publish in this city is normal, and reloading for it would re-read every list on ordinary page views.
-  const known = cats.every((c) => loaded.categoryById.has(c.category_id));
+  const known = loaded.anyCityById.has(row.city_id) && cats.every((c) => loaded.categoryById.has(c.category_id));
   const { categoryById, anyCityById, published: isPublished } = known ? loaded : await reloadTaxonomy();
   const city = anyCityById.get(row.city_id);
   // A business in no published list still opens: a copy added from the panel is often alone in its list.
